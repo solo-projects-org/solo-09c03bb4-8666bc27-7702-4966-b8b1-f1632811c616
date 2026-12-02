@@ -1,4 +1,4 @@
-"""SQLite 存储:上传版本、核对记录、已发布日报。"""
+"""SQLite 存储:上传版本、核对记录、已发布日报、许可期台账。"""
 
 import sqlite3
 
@@ -31,6 +31,28 @@ CREATE TABLE IF NOT EXISTS reports (
     reconciliation_id INTEGER NOT NULL,
     published_at TEXT NOT NULL,
     detail TEXT NOT NULL                    -- JSON 日报快照
+);
+
+CREATE TABLE IF NOT EXISTS ledgers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site TEXT NOT NULL,                     -- 消纳场名
+    period_start TEXT NOT NULL,             -- 许可期起日(含)
+    period_end TEXT NOT NULL,               -- 许可期止日(含, 须已结束)
+    trip_limit INTEGER NOT NULL,            -- 许可期累计车次上限
+    missing_cap INTEGER NOT NULL,           -- 缺报日统一的单日车次上界
+    status TEXT NOT NULL,                   -- building / active / failed / replaced
+    created_at TEXT NOT NULL,
+    activated_at TEXT,
+    report_count INTEGER,                   -- 启用时纳入的期内日报数
+    error TEXT                              -- 建账失败原因
+);
+-- 任一时刻至多一份 active(现行)台账, 由建账/启用逻辑保证
+
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    ledger_id INTEGER NOT NULL,
+    biz_date TEXT NOT NULL,
+    trips INTEGER,                          -- 当日该场实报车次; NULL = 缺报
+    PRIMARY KEY (ledger_id, biz_date)
 );
 """
 

@@ -83,3 +83,19 @@ button.primary { background: #1a9e54; border-color: #1a9e54; }
 .report { border-top: 1px dashed #ddd; margin-top: 10px; }
 .datebar label { font-size: 14px; }
 a { color: #2f6fed; }
+.topnav { font-size: 14px; }
+.ledgerform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+}
+.ledgerform label { font-size: 13px; color: #555; }
+.ledgerform input {
+  margin-top: 3px;
+  padding: 6px 8px;
+  border: 1px solid #d0d4da;
+  border-radius: 6px;
+  font-size: 14px;
+}
+tr.missing td { background: #fffaf0; color: #8a5a00; }

@@ -6,6 +6,8 @@ services:
     environment:
       TRIPCHECK_DB: /data/tripcheck.db
       SECRET_KEY: change-me-in-prod
+      # 建账启用前的人为延迟(秒), 供演示「建账期间日报仍可发布/重发」; 生产可设 0
+      LEDGER_BUILD_DELAY: "2"
     volumes:
       - tripcheck-data:/data
     restart: unless-stopped

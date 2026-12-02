@@ -9,6 +9,7 @@
 <body>
 <header>
   <h1>渣土车次核对 · 日报发布</h1>
+  <nav class="topnav"><a href="{{ url_for('ledger_page') }}">许可期台账 →</a></nav>
   <form method="get" action="{{ url_for('index') }}" class="datebar">
     <label>业务日期 <input type="date" name="date" value="{{ date }}"></label>
     <button type="submit">切换日期</button>

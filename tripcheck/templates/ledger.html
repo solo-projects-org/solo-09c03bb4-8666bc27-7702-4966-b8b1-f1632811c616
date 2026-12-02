@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>许可期逐日台账</title>
+  {% if building %}<meta http-equiv="refresh" content="2">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>许可期逐日台账 · 超限稽核</h1>
+  <nav class="topnav"><a href="{{ url_for('index') }}">← 日报核对发布</a></nav>
+</header>
+
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+{% endwith %}
+
+<section class="card">
+  <h2>建立台账</h2>
+  <form method="post" action="{{ url_for('build_ledger') }}" class="ledgerform">
+    <label>场名<br><input type="text" name="site" value="{{ form.site }}" required maxlength="50"></label>
+    <label>许可期起日(含)<br><input type="date" name="period_start" value="{{ form.period_start }}" required></label>
+    <label>许可期止日(含)<br><input type="date" name="period_end" value="{{ form.period_end }}" required></label>
+    <label>累计车次上限<br><input type="number" name="trip_limit" value="{{ form.trip_limit }}" min="0" step="1" required></label>
+    <label>缺报日单日车次上界<br><input type="number" name="missing_cap" value="{{ form.missing_cap }}" min="0" step="1" required></label>
+    <button type="submit" class="primary" {% if building %}disabled{% endif %}>开始建账</button>
+  </form>
+  <p class="hint">许可期须已结束(止日早于今天)。建账异步进行, 期间期内日报仍可正常发布/重发;
+    新台账启用时纳入届时已生效的全部日报, 启用成功才替换现行台账, 建账失败不影响现行台账。</p>
+  {% if building %}
+    <p class="meta">⏳ 台账 #{{ building.id }} 建账中({{ building.site }} ·
+      {{ building.period_start }} ~ {{ building.period_end }}), 本页每 2 秒自动刷新…</p>
+  {% endif %}
+  {% if last_failed %}
+    <p class="warn">⚠ 最近一次建账失败(#{{ last_failed.id }} · {{ last_failed.created_at }}):
+      {{ last_failed.error }}。现行台账(如有)不受影响, 可继续查询。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>现行台账查询</h2>
+  {% if active %}
+    {% set a = analysis %}
+    <p class="meta">台账 #{{ active.id }} · 场「{{ active.site }}」 ·
+      许可期 {{ active.period_start }} ~ {{ active.period_end }} ·
+      累计上限 <b>{{ active.trip_limit }}</b> 车次 · 缺报日单车上界 <b>{{ active.missing_cap }}</b> 车次 ·
+      启用于 {{ active.activated_at }} · 启用时纳入日报 {{ active.report_count }} 份</p>
+
+    <h3>缺报日期(共 {{ a.missing_dates | length }} 天)</h3>
+    {% if a.missing_dates %}
+      <p>{{ a.missing_dates | join('、') }}</p>
+      <p class="hint">缺报日车次未知, 查询时按 0 ~ {{ active.missing_cap }} 计。</p>
+    {% else %}
+      <p>无, 许可期内日报齐全。</p>
+    {% endif %}
+
+    <h3>最早可能超限的日期</h3>
+    {% if a.earliest_possible %}
+      <p class="bad">⚠ <b>{{ a.earliest_possible }}</b>
+        (当日累计实报加缺报上界首达 {{ a.possible_cum_max }} 车次, 超过上限 {{ active.trip_limit }})。</p>
+    {% else %}
+      <p class="good">✔ 可排除超限: 缺报日即便都按上界 {{ active.missing_cap }} 车次计,
+        期末累计 {{ a.total_max }} 车次仍未超过上限 {{ active.trip_limit }}。</p>
+    {% endif %}
+
+    <h3>仅凭实报最早能确认已超限的日期</h3>
+    {% if a.earliest_confirmed %}
+      <p class="bad">⚠ <b>{{ a.earliest_confirmed }}</b>
+        (仅凭实报累计首达 {{ a.confirmed_cum_actual }} 车次, 超过上限 {{ active.trip_limit }},
+        与缺报日取值无关)。</p>
+    {% else %}
+      <p class="warn">实报尚无法确认: 仅凭实报(缺报按 0 计)期末累计 {{ a.total_actual }} 车次,
+        未超过上限 {{ active.trip_limit }}。</p>
+    {% endif %}
+
+    <h3>逐日台账</h3>
+    <table>
+      <tr><th>日期</th><th class="num">当日车次</th><th class="num">累计实报</th><th class="num">累计含缺报上界</th><th>标记</th></tr>
+      {% for r in a.rows %}
+      <tr{% if r.trips is none %} class="missing"{% endif %}>
+        <td>{{ r.biz_date }}</td>
+        <td class="num">{% if r.trips is none %}缺报 0~{{ active.missing_cap }}{% else %}{{ r.trips }}{% endif %}</td>
+        <td class="num">{{ r.cum_actual }}</td>
+        <td class="num">{{ r.cum_max }}</td>
+        <td>
+          {% if r.biz_date == a.earliest_possible %}<span class="tag">最早可能超限</span>{% endif %}
+          {% if r.biz_date == a.earliest_confirmed %}<span class="tag">实报确认超限</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      <tr class="total"><td>期末合计</td><td></td><td class="num">{{ a.total_actual }}</td><td class="num">{{ a.total_max }}</td><td></td></tr>
+    </table>
+    <p class="hint">查询只读现行台账; 期内日报发布/重发后, 台账对应日随之更新, 上表实时反映。</p>
+  {% else %}
+    <p class="hint">暂无现行台账, 请先在上方建账。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>演示样例</h2>
+  <form method="post" action="{{ url_for('ledger_demo') }}" class="inline">
+    <button type="submit">载入许可期演示日报</button>
+  </form>
+  <p class="hint">为「{{ demo.site }}」发布 {{ demo.start }} ~ {{ demo.end }} 共 {{ demo.days }} 天的日报
+    (其中 {{ demo.missing }} 天缺报), 走与手工操作相同的上传→核对→发布流程;
+    随后按 累计上限 {{ demo.trip_limit }} / 缺报日上界 {{ demo.missing_cap }} 建账即可看到
+    「最早可能超限」与「实报尚无法确认」并存的情形。改小上限重建, 可看到「实报确认超限」;
+    改大上限重建, 可看到「可排除超限」。</p>
+</section>
+
+{% if history %}
+<section class="card">
+  <h2>历史台账(已被替换)</h2>
+  <ul>
+    {% for h in history %}
+    <li>#{{ h.id }} · {{ h.site }} · {{ h.period_start }} ~ {{ h.period_end }} ·
+      上限 {{ h.trip_limit }} · 启用于 {{ h.activated_at }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+</body>
+</html>
